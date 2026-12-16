@@ -1,0 +1,42 @@
+# Render Blueprint for Signal Stack AI (Next.js full-stack app, Prisma + Neon Postgres).
+# Secrets (DATABASE_URL, GEMINI_API_KEY) are marked sync: false: Render asks for them in its
+# dashboard when the Blueprint is created; they are never stored in this repository.
+services:
+  - type: web
+    name: signal-stack-ai
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npx prisma generate && npx prisma db push --skip-generate && npm run build
+    startCommand: npm start
+    # "/" is a static page, so health checks do not wake the database.
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
+      - key: CRAWLER_USER_AGENT
+        value: "SignalStackAI-ResearchBot/1.0 (+https://github.com/Vishalkanojiya0011/signal-stack-ai; respects robots.txt)"
+      - key: CRAWLER_MIN_DELAY_MS
+        value: "1200"
+      - key: CRAWLER_TIMEOUT_MS
+        value: "15000"
+      - key: ENABLE_CRON_SCHEDULER
+        value: "true"
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Kolkata
+      # Reload company schedules every 30 min (and immediately on any company change)
+      # so the Neon free-tier database can scale to zero between checks.
+      - key: CRON_COMPANY_REFRESH_MINUTES
+        value: "30"

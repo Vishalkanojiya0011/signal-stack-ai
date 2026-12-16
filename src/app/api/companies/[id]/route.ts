@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { handleApiError } from "@/lib/apiUtils";
 import { reassessSignalStackOnContextChange } from "@/lib/engines/signalStack";
+import { invalidateScheduledCompanies } from "@/lib/scheduler/cron";
 
 export async function GET(
   _req: NextRequest,
@@ -94,6 +95,7 @@ export async function PATCH(
       await prisma.company.update({ where: { id }, data: updateData });
     }
 
+    invalidateScheduledCompanies();
     const updated = await prisma.company.findUnique({ where: { id } });
     return NextResponse.json({ company: updated, reassessmentResult });
   } catch (err) {
@@ -108,6 +110,7 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     await prisma.company.delete({ where: { id } });
+    invalidateScheduledCompanies();
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleApiError(err);

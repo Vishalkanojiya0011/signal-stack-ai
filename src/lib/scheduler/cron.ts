@@ -1,4 +1,5 @@
 import cron, { ScheduledTask } from "node-cron";
+import type { Company } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { runCrawlAndAnalyze } from "@/lib/engines/monitoring";
 import { generateMondayMorningBrief } from "@/lib/engines/briefing";
@@ -7,7 +8,32 @@ import { runMonthlySignalStackAudit } from "@/lib/engines/audit";
 const globalForCron = globalThis as unknown as {
   __signalStackCronInitialized?: boolean;
   __signalStackTasks?: ScheduledTask[];
+  __signalStackCompanyCache?: { companies: Company[]; loadedAt: number };
 };
+
+/**
+ * How often the per-minute dispatcher reloads company schedules from the database.
+ * Defaults to every minute; hosted deployments can raise it (CRON_COMPANY_REFRESH_MINUTES)
+ * so a serverless database such as Neon is allowed to scale to zero between checks.
+ * Creating, updating or deleting a company refreshes the list immediately.
+ */
+function getCompanyRefreshMs(): number {
+  const minutes = Number(process.env.CRON_COMPANY_REFRESH_MINUTES);
+  return (Number.isFinite(minutes) && minutes > 0 ? minutes : 1) * 60 * 1000;
+}
+
+async function getScheduledCompanies(): Promise<Company[]> {
+  const cache = globalForCron.__signalStackCompanyCache;
+  if (cache && Date.now() - cache.loadedAt < getCompanyRefreshMs()) return cache.companies;
+  const companies = await prisma.company.findMany();
+  globalForCron.__signalStackCompanyCache = { companies, loadedAt: Date.now() };
+  return companies;
+}
+
+/** Call after a company is created, updated or deleted so the scheduler sees the change on its next tick. */
+export function invalidateScheduledCompanies() {
+  globalForCron.__signalStackCompanyCache = undefined;
+}
 
 const DAY_MAP: Record<string, number> = {
   SUN: 0,
@@ -101,7 +127,7 @@ export function ensureCronSchedulerStarted() {
   // Tick every minute and check per-company timezone-aware schedules for Weekly Brief & Monthly Audit
   const dispatcherTask = cron.schedule("* * * * *", async () => {
     try {
-      const companies = await prisma.company.findMany();
+      const companies = await getScheduledCompanies();
       for (const company of companies) {
         const clock = getLocalClockParts(company.timeZone || "Asia/Kolkata");
         const targetDay = DAY_MAP[company.briefingDay] ?? 1;

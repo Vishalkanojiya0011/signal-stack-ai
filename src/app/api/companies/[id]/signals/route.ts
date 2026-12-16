@@ -35,10 +35,11 @@ export async function GET(
 
     if (search) {
       where.OR = [
-        { title: { contains: search } },
-        { whatHappened: { contains: search } },
-        { whyItMatters: { contains: search } },
-        { evidenceSnippet: { contains: search } },
+        // Postgres "contains" is case-sensitive; keep the case-insensitive search SQLite gave.
+        { title: { contains: search, mode: "insensitive" } },
+        { whatHappened: { contains: search, mode: "insensitive" } },
+        { whyItMatters: { contains: search, mode: "insensitive" } },
+        { evidenceSnippet: { contains: search, mode: "insensitive" } },
       ];
     }
 
