@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { handleApiError, normalizeWebsiteUrl } from "@/lib/apiUtils";
-import { invalidateScheduledCompanies } from "@/lib/scheduler/cron";
 
 const CreateCompanySchema = z.object({
   name: z.string().min(2).max(120),
@@ -49,7 +48,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    invalidateScheduledCompanies();
     return NextResponse.json({ company }, { status: 201 });
   } catch (err) {
     return handleApiError(err);
