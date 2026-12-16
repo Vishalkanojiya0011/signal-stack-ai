@@ -1,0 +1,302 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id                     String   @id @default(cuid())
+  name                   String
+  websiteUrl             String
+  domain                 String
+  industry               String   @default("")
+  description            String   @default("")
+  researchStatus         String   @default("pending") // pending | completed | failed
+  initialResearchJson    String   @default("{}")
+  profileJson            String   @default("{}")
+  businessContextVersion Int      @default(1)
+
+  // Per-company automation & briefing settings
+  briefingDay            String   @default("MON")
+  briefingTime           String   @default("07:00")
+  timeZone               String   @default("Asia/Kolkata")
+  monitoringFreq         String   @default("weekly") // daily | every_3_days | weekly
+  sourceRefreshFreq      String   @default("monthly") // weekly | biweekly | monthly
+  monthlyAuditDay        Int      @default(1)
+  monthlyAuditTime       String   @default("06:00")
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  interviewQuestions     InterviewQA[]
+  competitors            Competitor[]
+  sources                SignalSource[]
+  crawlRuns              CrawlRun[]
+  internalDocs           InternalDocument[]
+  signals                IntelligenceSignal[]
+  briefs                 MondayBrief[]
+  actionItems            BriefActionItem[]
+  auditReports           SourceAuditReport[]
+  automationLogs         AutomationLog[]
+  contextChanges         ContextReassessmentLog[]
+}
+
+model InterviewQA {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  questionIndex    Int
+  isFollowUp       Boolean  @default(false)
+  parentQuestionId String?
+  topicArea        String
+  questionText     String
+  rationale        String   @default("")
+  answerText       String?
+  status           String   @default("pending") // pending | answered | skipped
+  isConfidential   Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([companyId, questionIndex])
+}
+
+model Competitor {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  websiteUrl      String
+  category        String   @default("direct") // direct | substitute | adjacent
+  whyRelevant     String
+  monitoringFocus String   @default("")
+  status          String   @default("active") // active | archived
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sources         SignalSource[]
+  signals         IntelligenceSignal[]
+
+  @@index([companyId])
+}
+
+model SignalSource {
+  id                  String   @id @default(cuid())
+  companyId           String
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  competitorId        String?
+  competitor          Competitor? @relation(fields: [competitorId], references: [id], onDelete: SetNull)
+
+  category            String   // CUSTOMERS | COMPETITORS | MARKET | INTERNAL
+  sourceType          String   @default("webpage") // webpage | rss | sitemap | community | regulatory | review | internal_upload
+  name                String
+  url                 String
+  urlCanonical        String
+  reasonForInclusion  String
+  specificityNote     String   @default("")
+  recencyNote         String   @default("")
+  credibilityNote     String   @default("")
+  credibilityScore    Int      @default(70) // 0-100
+
+  approvalStatus      String   @default("approved") // approved | discovered | rejected | removed
+  healthStatus        String   @default("pending") // pending | healthy | degraded | dead | duplicate | declining_relevance
+  isActive            Boolean  @default(true)
+  contextVersionAdded Int      @default(1)
+  reassessmentNote    String   @default("")
+
+  lastCrawledAt       DateTime?
+  lastHttpStatus      Int?
+  lastContentHash     String?
+  consecutiveFailures Int      @default(0)
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  snapshots           SourceSnapshot[]
+  signals             IntelligenceSignal[]
+
+  @@index([companyId, category])
+  @@index([companyId, urlCanonical])
+}
+
+model CrawlRun {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  triggerType       String   @default("manual") // manual | weekly_cron | setup
+  status            String   @default("running") // running | completed | partial_failed | failed
+  sourcesChecked    Int      @default(0)
+  newItemsFound     Int      @default(0)
+  duplicatesSkipped Int      @default(0)
+  errorSummary      String   @default("")
+  startedAt         DateTime @default(now())
+  finishedAt        DateTime?
+
+  snapshots         SourceSnapshot[]
+
+  @@index([companyId, startedAt])
+}
+
+model SourceSnapshot {
+  id             String   @id @default(cuid())
+  sourceId       String
+  source         SignalSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  crawlRunId     String
+  crawlRun       CrawlRun @relation(fields: [crawlRunId], references: [id], onDelete: Cascade)
+  fetchedUrl     String
+  httpStatus     Int?
+  contentHash    String   @default("")
+  title          String   @default("")
+  rawTextExcerpt String   @default("")
+  isChanged      Boolean  @default(false)
+  robotsAllowed  Boolean  @default(true)
+  errorMessage   String   @default("")
+  fetchedAt      DateTime @default(now())
+
+  @@index([sourceId, fetchedAt])
+}
+
+model InternalDocument {
+  id                  String   @id @default(cuid())
+  companyId           String
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fileName            String
+  fileType            String   // csv | xlsx | pdf | txt
+  sourceLabel         String   @default("Internal Upload")
+  rowCount            Int      @default(0)
+  extractedText       String
+  analysisSummaryJson String   @default("{}")
+  uploadedAt          DateTime @default(now())
+
+  signals             IntelligenceSignal[]
+
+  @@index([companyId])
+}
+
+model IntelligenceSignal {
+  id                      String   @id @default(cuid())
+  companyId               String
+  company                 Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceId                String?
+  source                  SignalSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  competitorId            String?
+  competitor              Competitor? @relation(fields: [competitorId], references: [id], onDelete: SetNull)
+  internalDocId           String?
+  internalDoc             InternalDocument? @relation(fields: [internalDocId], references: [id], onDelete: SetNull)
+
+  category                String   // CUSTOMERS | COMPETITORS | MARKET | INTERNAL
+  title                   String
+  contentHash             String
+
+  whatHappened            String
+  eventDate               String   @default("")
+  discoveredAt            DateTime @default(now())
+  sourceName              String
+  evidenceUrl             String
+  evidenceSnippet         String
+  verificationStatus      String   @default("verified_fact") // verified_fact | corroborated | unverified_claim | internal_record
+  whyItMatters            String
+  affectedBusinessArea    String
+  classification          String   @default("neutral") // opportunity | threat | neutral
+  urgency                 String   @default("medium") // critical | high | medium | low
+  recommendedAction       String
+  strategicInterpretation String
+
+  // Separate ranking dimensions (PDF Section 8)
+  relevanceScore          Int      @default(50)
+  businessImpactScore     Int      @default(50)
+  urgencyScore            Int      @default(50)
+  sourceReliabilityScore  Int      @default(70)
+  evidenceStrengthScore   Int      @default(70)
+  recencyScore            Int      @default(70)
+  noveltyScore            Int      @default(70)
+  compositeImportanceScore Float   @default(50)
+  rankingExplanation      String   @default("")
+
+  createdAt               DateTime @default(now())
+
+  @@index([companyId, category])
+  @@index([companyId, contentHash])
+  @@index([companyId, compositeImportanceScore])
+}
+
+model MondayBrief {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  weekLabel       String
+  triggerType     String   @default("manual") // manual | weekly_cron
+  status          String   @default("completed") // completed | failed
+  reportJson      String   @default("{}")
+  markdownOutput  String   @default("")
+  emailHtmlOutput String   @default("")
+  errorMessage    String   @default("")
+  createdAt       DateTime @default(now())
+
+  actionItems     BriefActionItem[]
+
+  @@index([companyId, createdAt])
+}
+
+model BriefActionItem {
+  id             String   @id @default(cuid())
+  briefId        String
+  brief          MondayBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title          String
+  reason         String
+  suggestedOwner String
+  priority       String   @default("P1") // P0 | P1 | P2
+  status         String   @default("open") // open | in_progress | done | dismissed
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([companyId, status])
+}
+
+model SourceAuditReport {
+  id                      String   @id @default(cuid())
+  companyId               String
+  company                 Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  triggerType             String   @default("manual") // manual | monthly_cron
+  deadSourceIdsJson       String   @default("[]")
+  duplicateSourceIdsJson  String   @default("[]")
+  decliningSourceIdsJson  String   @default("[]")
+  discoveredSourceIdsJson String   @default("[]")
+  recommendationsJson     String   @default("[]")
+  summaryMarkdown         String   @default("")
+  createdAt               DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+model AutomationLog {
+  id          String   @id @default(cuid())
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobType     String   // weekly_brief | monthly_audit
+  status      String   // running | success | failed
+  message     String
+  detailsJson String   @default("{}")
+  startedAt   DateTime @default(now())
+  finishedAt  DateTime?
+
+  @@index([companyId, startedAt])
+}
+
+model ContextReassessmentLog {
+  id                     String   @id @default(cuid())
+  companyId              String
+  company                Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  previousContextSummary String
+  newContextSummary      String
+  deprecatedSourcesJson  String   @default("[]")
+  recommendedSourcesJson String   @default("[]")
+  explanation            String
+  createdAt              DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
