@@ -4,23 +4,19 @@ Date: 2026-12-17
 
 ## 1. GitHub repository
 
-- Intended URL: https://github.com/Vishalkanojiya0011/signal-stack-ai
-- Status: **not created yet**. The GitHub API returns 404 for this repository. Creating it needs the owner's own sign-in at https://github.com/new (public, no README).
+- URL: https://github.com/Vishalkanojiya0011/signal-stack-ai
+- Visibility: public. Default branch: `main`.
+- Created on 2026-12-17 with the official GitHub CLI, signed in through GitHub's device login. No password or token was shared.
 
 ## 2. Git push status
 
-- **Not pushed.** The project now has its own local Git repository on branch `main`, separate from the one covering the whole home folder. It has 3 commits:
-  - `889a9ce` Initial commit
-  - `f5ef3f5` Postgres/Render deployment preparation
-  - `e6c56be` Revert of `f5ef3f5` (local hosting keeps SQLite)
-- Before committing, every file was checked for secrets. `.env` and `prisma/dev.db` are excluded by `.gitignore`, and no API key is in any committed file.
-- To push once the repository exists: `git remote add origin https://github.com/Vishalkanojiya0011/signal-stack-ai.git` then `git push -u origin main`. Git Credential Manager opens the official GitHub sign-in in the browser.
+- **Pushed and verified.** GitHub's `main` points at the same commit as the local `main`, and the repository holds 64 files.
+- Commits: initial commit; Postgres/Render deployment preparation; revert of that preparation (local hosting keeps SQLite); deployment report; report update.
+- Secret checks before pushing: the Gemini key appears in no commit in the whole history, no key-shaped strings were found, and `.env` and `prisma/dev.db` are not in the repository. They are excluded by `.gitignore`.
 
 ## 3. Live website URL
 
-**https://accommodate-saskatchewan-horses-pasta.trycloudflare.com**
-
-This is a temporary Cloudflare Quick Tunnel to the app running on the owner's PC. See section 10 for its limits.
+No permanent URL yet. The app was served for testing through temporary Cloudflare Quick Tunnel links to the owner's PC. Those links (`close-pharmacies-guest-changed…` and `accommodate-saskatchewan-horses-pasta….trycloudflare.com`) have **expired**. Cloudflare deletes a quick tunnel once its connection drops. Run the tunnel again for a new link (section 10).
 
 ## 4. Hosting platform
 
