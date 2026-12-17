@@ -18,7 +18,7 @@ Date: 2026-12-17
 
 ## 3. Live website URL
 
-**https://close-pharmacies-guest-changed.trycloudflare.com**
+**https://accommodate-saskatchewan-horses-pasta.trycloudflare.com**
 
 This is a temporary Cloudflare Quick Tunnel to the app running on the owner's PC. See section 10 for its limits.
 
